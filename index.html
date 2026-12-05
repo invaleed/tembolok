@@ -38,7 +38,7 @@ a{color:var(--ac);text-decoration:none}a:hover{text-decoration:underline}.chip:d
 <main>
 <section class="tab on" id="exec"><div class="grid kpis" id="kpis"></div>
 <div class="grid two"><div class="card"><h2>Observability status (highest completed level)</h2><div id="donut"></div></div>
-<div class="card"><h2>Average coverage score per domain</h2><div id="dbars"></div></div><div class="card"><h2>Criticality × observability status (application count)</h2><div class="sc" id="crit"></div></div><div class="card"><h2>Priority: Critical &amp; Very Important apps not yet at O-2</h2><div class="sc" id="risk"></div></div></div></section>
+<div class="card"><h2>Average coverage score per domain</h2><div id="dbars"></div></div><div class="card"><h2>Criticality × observability status (application count)</h2><div class="sc" id="crit"></div></div><div class="card"><h2>Priority: Critical &amp; Very Important with the lowest O</h2><div class="sc" id="risk"></div></div></div></section>
 <section class="tab" id="tech"><div class="card"><h2>Application × component matrix <span class="sub">(click row for details)</span></h2><div class="legend"><span><i class="dot" style="background:var(--ok)"></i>Green circle = full monitoring</span><span><i class="dot" style="background:var(--wn)"></i>yellow = partial (click to open monitor)</span><span>Dashed circle = no monitor yet</span></div><div class="sc" id="mx"></div></div></section>
 <section class="tab" id="rem"><div class="grid kpis" id="rk"></div><div class="card" style="margin-top:12px"><div class="sub" style="margin-bottom:8px">Each application has one item for the next level. Marking a status as <b>Done</b> completes that level, upgrades the application status, and automatically creates the next level item.</div><div class="chips" id="rchips"></div><div class="sc" id="rtbl"></div></div></section>
 </main>
@@ -67,12 +67,12 @@ const CR=['','Critical','Very Important','Important','Necessary','Others'],RS=['
 let rem=[];
 function mk(a,init){const k=a.lv+1;if(k>3)return;rem.push({id:'OB-'+String(rem.length+1).padStart(3,'0'),aid:a.id,k,g:LI(k).filter(i=>a.c[i]<2),stt:init?RS[Math.floor(R()*3)]:'Backlog',due:(R()<.6?'2026-12-':'2027-01-')+String(5+Math.floor(R()*23)).padStart(2,'0')})}
 apps.forEach(a=>mk(a,1));
-const F={d:'',t:'',m:'',l:'',q:''};let RF='';
+const F={d:'',t:'',m:'',l:'',q:''};let RF='',PR=0;
 const $=id=>document.getElementById(id),fx=(v,n=0)=>v.toFixed(n).replace('.',',');
 const opt=(el,l,arr)=>el.innerHTML=`<option value="">${l}</option>`+arr.map(x=>`<option value="${x[0]}">${x[1]}</option>`).join('');
 opt($('fd'),'All domains',DM.map(x=>[x,x]));opt($('ft'),'All criticalities',[1,2,3,4,5].map(x=>[x,CR[x]]));opt($('fm'),'All statuses',STL.map((x,i)=>[i,x]));opt($('fl'),'Gap in component…',L.map((x,i)=>[i,'Not full: '+LN[x[2]][0]+' '+x[1]]));
-[['fd','d'],['ft','t'],['fm','m'],['fl','l']].forEach(([i,k])=>$(i).onchange=e=>{F[k]=e.target.value;R_()});$('fq').oninput=e=>{F.q=e.target.value.toLowerCase();R_()};
-function resetF(){Object.assign(F,{d:'',t:'',m:'',l:'',q:''});['fd','ft','fm','fl','fq'].forEach(i=>$(i).value='');R_()}
+[['fd','d'],['ft','t'],['fm','m'],['fl','l']].forEach(([i,k])=>$(i).onchange=e=>{F[k]=e.target.value;PR=0;R_()});$('fq').oninput=e=>{F.q=e.target.value.toLowerCase();PR=0;R_()};
+function resetF(){PR=0;Object.assign(F,{d:'',t:'',m:'',l:'',q:''});['fd','ft','fm','fl','fq'].forEach(i=>$(i).value='');R_()}
 $('nav').onclick=e=>{const t=e.target.dataset.t;if(!t)return;[...$('nav').children].forEach(b=>b.classList.toggle('on',b===e.target));document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('on',s.id===t))};
 const G=()=>apps.filter(a=>(!F.d||a.d==F.d)&&(!F.t||a.t==F.t)&&(F.m===''||a.lv+1==F.m)&&(F.l===''||a.c[F.l]<2)&&(!F.q||a.name.toLowerCase().includes(F.q)));
 const avg=(l,f)=>l.length?l.reduce((s,a)=>s+f(a),0)/l.length:0,pct=(l,f)=>l.length?l.filter(f).length/l.length*100:0;
@@ -85,7 +85,14 @@ c.forEach((n,i)=>{const f=n/T;s+=`<circle r="50" cx="70" cy="70" fill="none" str
 $('donut').innerHTML=`<div style="display:flex;gap:20px;align-items:center;flex-wrap:wrap"><svg viewBox="0 0 140 140" width="210">${s}<text x="70" y="75" text-anchor="middle" font-size="22" fill="currentColor">${l.length}</text></svg><div>${STL.map((x,i)=>`<div><i class="dot" style="background:${STC[i]}"></i>${x}${i?' · '+LN[i-1][2]:''}: <b>${c[i]}</b></div>`).join('')}</div></div>`}
 const brow=(n,v)=>`<div class="row"><span class="n">${n}</span><div class="bar"><div style="width:${v}%;background:${col(v)}"></div></div><b style="width:42px">${fx(v)}%</b></div>`;
 function bars(l){$('dbars').innerHTML=DM.map(d=>{const x=l.filter(a=>a.d==d);return x.length?brow(d,avg(x,a=>a.s)):''}).join('')}
-function risk(l){const x=l.filter(a=>a.t<=2&&a.lv<2).sort((a,b)=>a.lv-b.lv||a.s-b.s);$('risk').innerHTML=`<table><tr><th>Application</th><th>Criticality</th><th>Status</th><th>Target</th></tr>${x.map(a=>`<tr onclick="detail(${a.id})" style="cursor:pointer"><td>${a.name}</td><td>${CR[a.t]}</td><td>${pill(a)}</td><td>${LN[a.lv+1][0]} ${LN[a.lv+1][2]}</td></tr>`).join('')||'<tr><td>None</td></tr>'}</table>`}
+function risk(l){
+  const x=l.filter(a=>a.t<=2).sort((a,b)=>a.lv-b.lv||a.t-b.t||a.s-b.s);
+  const total=x.length;
+  const maxP=Math.max(1,Math.ceil(total/5));
+  PR=Math.min(PR,maxP-1);
+  const slice=x.slice(PR*5,PR*5+5);
+  $('risk').innerHTML=`<table><tr><th>Application</th><th>Criticality</th><th>Status</th><th>Score</th></tr>${slice.map(a=>`<tr onclick="detail(${a.id})" style="cursor:pointer"><td>${a.name}</td><td>${CR[a.t]}</td><td>${pill(a)}</td><td>${a.s}%</td></tr>`).join('')||'<tr><td colspan="4">None</td></tr>'}</table><div class="row" style="justify-content:space-between;margin-top:10px"><span class="sub">Showing ${total?PR*5+1:0}–${Math.min(PR*5+5,total)} of ${total} apps</span><span><button class="chip" ${PR<=0?'disabled':''} onclick="PR--;R_()">← Prev</button> <span class="sub">Page ${PR+1}/${maxP}</span> <button class="chip" ${PR>=maxP-1?'disabled':''} onclick="PR++;R_()">Next →</button></span></div>`;
+}
 function mx(l){const s=[...l].sort((a,b)=>a.lv-b.lv||a.s-b.s);$('mx').innerHTML=`<table><tr><th>Application</th><th>Domain</th><th>Criticality</th>${L.map(x=>`<th style="text-align:center" title="${x[1]}">${x[0]}</th>`).join('')}<th>Status</th></tr>${s.map(a=>`<tr onclick="detail(${a.id})" style="cursor:pointer"><td>${a.name}</td><td>${a.d}</td><td>${CR[a.t]}</td>${a.c.map((v,i)=>{return v?`<td style="text-align:center" title="${L[i][1]}: ${CL[v]} (click to open monitor)"><a class="cb" style="background:${C[v]}" href="${url(a,i)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" aria-label="Open ${L[i][1]} monitor"></a></td>`:`<td style="text-align:center" title="${L[i][1]}: no monitor yet"><span class="cb ne"></span></td>`}).join('')}<td>${pill(a)}</td></tr>`).join('')}</table><div class="row" style="margin-top:10px"><span class="sub">Showing all ${s.length} applications, sorted by lowest status</span></div>`}
 function detail(i){const a=apps[i],nx=a.lv<3?LN[a.lv+1]:null;$('mc').innerHTML=`<div style="display:flex;justify-content:space-between"><h2>${a.name} <span class="badge">${a.d} · ${CR[a.t]} · ${a.own}</span></h2><button class="chip" onclick="$('modal').classList.remove('on')">✕</button></div>
 <div class="kpi card" style="margin-bottom:10px"><span>Observability status</span><b style="color:${STC[a.lv+1]}">${STL[a.lv+1]}</b><i class="sub">${nx?'Next target: '+nx[0]+' '+nx[1]:'All levels completed'} · score ${a.s}%</i></div>
